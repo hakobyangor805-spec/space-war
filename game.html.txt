@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Տիեզերական Պատերազմ</title>
+  <style>
+    :root {
+      --bg: #07090f;
+      --panel: rgba(14, 18, 28, 0.92);
+      --panel-2: rgba(23, 29, 44, 0.95);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f3f6fc;
+      --muted: #9aa7bd;
+      --accent: #4da3ff;
+      --accent-2: #22d3ee;
+      --gold: #fbbf24;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      overflow: hidden;
+    }
+    #gameCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      z-index: 1; pointer-events: none; touch-action: none;
+    }
+    body.in-game.playing #gameCanvas { pointer-events: auto; }
+    .screen {
+      position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column;
+      overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 18px 16px 40px;
+      background: radial-gradient(circle at 50% 0%, rgba(22, 30, 48, 0.72), rgba(6, 8, 14, 0.92) 72%);
+    }
+    .screen.active { display: flex; }
+    body.in-game .screen { display: none !important; }
+    .container { width: 100%; max-width: 920px; margin: 0 auto; min-height: 0; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .title { margin: 0; font-size: clamp(22px, 4vw, 34px); font-weight: 800; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .coins-pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px;
+      background: rgba(251, 191, 36, 0.14); border: 1px solid rgba(251, 191, 36, 0.4);
+      color: var(--gold); font-weight: 700; font-size: 14px;
+    }
+    .btn {
+      appearance: none; border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 11px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    .btn.primary { background: linear-gradient(135deg, #2563eb, #06b6d4); border-color: transparent; color: #fff; }
+    .btn.gold { background: rgba(251,191,36,0.18); border-color: rgba(251,191,36,0.5); color: var(--gold); }
+    .btn.danger { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.45); color: #fecaca; }
+    .btn.small { padding: 7px 11px; font-size: 12px; border-radius: 9px; }
+    .menu-hero, .settings-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 18px; margin-bottom: 16px;
+    }
+    .menu-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .settings-card h2 { margin: 0 0 12px; font-size: 18px; }
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 11px 0; border-top: 1px solid rgba(255,255,255,0.08); flex-wrap: wrap;
+    }
+    .setting-row:first-of-type { border-top: none; }
+    .seg { display: inline-flex; gap: 6px; }
+    .seg .btn.active { background: var(--accent); border-color: var(--accent); color: #06101e; }
+    .grid-ships { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .ship-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .ship-card.selected { border-color: var(--accent-2); box-shadow: 0 0 0 1px rgba(34,211,238,0.4); }
+    .ship-canvas { width: 100%; height: 84px; background: rgba(6,9,16,0.75); border-radius: 10px; }
+    .ship-name { font-weight: 800; font-size: 15px; display: flex; justify-content: space-between; }
+    .stat-line { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+    .ship-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+    .levels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+    .lvl-btn {
+      padding: 10px 4px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); font-weight: 700; cursor: pointer;
+    }
+    .lvl-btn.boss { border-color: rgba(248,113,113,0.55); color: #fca5a5; }
+    .lvl-btn.cleared { background: rgba(52,211,153,0.16); border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+    .lvl-btn.locked { opacity: 0.45; cursor: not-allowed; }
+    #hud {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 20;
+      display: none; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none;
+    }
+    body.in-game #hud { display: flex; }
+    .hud-group {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: rgba(9,13,22,0.76); border: 1px solid var(--border);
+      padding: 7px 12px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    }
+    #bossBarWrap {
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+      width: min(360px, 86vw); height: 10px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(248, 113, 113, 0.5);
+      overflow: hidden; z-index: 20; display: none; pointer-events: none;
+    }
+    #bossBarFill { width: 100%; height: 100%; background: linear-gradient(90deg, #ef4444, #f97316); }
+    #pauseBtn { pointer-events: auto; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center;
+      background: rgba(3,5,10,0.76); padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 390px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 12px; text-align: center;
+    }
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px); z-index: 50;
+      background: rgba(15,23,42,0.96); border: 1px solid var(--accent-2); color: var(--text);
+      padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 700;
+      opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-group">
+      <span id="hudLevel">L1</span><span>|</span><span id="hudHp">HP 100</span><span>|</span><span id="hudCoins">🪙 0</span>
+    </div>
+    <button id="pauseBtn" class="btn small" data-action="pause">☰</button>
+  </div>
+  <div id="bossBarWrap"><div id="bossBarFill"></div></div>
+
+  <section id="screen-menu" class="screen active">
+    <div class="container">
+      <div class="topbar">
+        <div>
+          <h1 class="title" data-i18n="title">Տիեզերական Պատերազմ</h1>
+          <p class="subtitle" data-i18n="subtitle">100 մակարդակ • 8 նավ • Բոսեր ամեն 10-րդ մակարդակում</p>
+        </div>
+        <div class="coins-pill">🪙 <span id="menuCoins">0</span></div>
+      </div>
+      <div class="menu-hero">
+        <div class="menu-actions">
+          <button class="btn primary" data-action="playCurrent" data-i18n="play">Սկսել խաղը</button>
+          <button class="btn" data-action="goHangar" data-i18n="hangar">Անգար (8 նավ)</button>
+          <button class="btn" data-action="goLevels" data-i18n="levels">Մակարդակներ (1–100)</button>
+        </div>
+      </div>
+      <div class="settings-card">
+        <h2 data-i18n="settings">Կարգավորումներ</h2>
+        <div class="setting-row">
+          <span data-i18n="lang">Լեզու</span>
+          <div class="seg">
+            <button class="btn small" data-lang="hy">HY</button>
+            <button class="btn small" data-lang="ru">RU</button>
+            <button class="btn small" data-lang="en">EN</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span data-i18n="sound">Ձայն</span>
+          <button class="btn small" data-action="toggleSound" id="soundToggle">ON</button>
+        </div>
+        <div class="setting-row">
+          <span data-i18n="autofire">Ավտո-կրակ</span>
+          <button class="btn small" data-action="toggleAutofire" id="autofireToggle">ON</button>
+        </div>
+        <div class="setting-row">
+          <span data-i18n="reset">Զրոյացնել առաջընթացը</span>
+          <button class="btn small danger" data-action="resetProgress" data-i18n="resetBtn">Զրոյացնել</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="screen-hangar" class="screen">
+    <div class="container">
+      <div class="topbar">
+        <button class="btn small" data-action="goMenu">← <span data-i18n="back">Մենյու</span></button>
+        <h1 class="title" data-i18n="hangarTitle">Անգար</h1>
+        <div class="coins-pill">🪙 <span id="hangarCoins">0</span></div>
+      </div>
+      <div id="shipsGrid" class="grid-ships"></div>
+    </div>
+  </section>
+
+  <section id="screen-levels" class="screen">
+    <div class="container">
+      <div class="topbar">
+        <button class="btn small" data-action="goMenu">← <span data-i18n="back">Մենյու</span></button>
+        <h1 class="title" data-i18n="levelsTitle">Մակարդակներ</h1>
+        <div class="coins-pill">🪙 <span id="levelsCoins">0</span></div>
+      </div>
+      <div id="levelsGrid" class="levels-grid"></div>
+    </div>
+  </section>
+
+  <div id="pauseModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h2 id="modalTitle" style="margin:0">Դադար</h2>
+      <p id="modalText" style="margin:0;color:var(--muted);font-size:14px"></p>
